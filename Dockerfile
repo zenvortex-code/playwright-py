@@ -11,22 +11,17 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 # Set working directory
 WORKDIR /app
 
-# Copy project files
-COPY pyproject.toml ./
-COPY pytest.ini ./
-COPY config.py ./
-COPY conftest.py ./
-COPY pages/ ./pages/
-COPY tests/ ./tests/
-
-# Install dependencies
-RUN uv sync --no-cache
+# Install the exact dependency versions from uv.lock
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-cache
 
 # Install Playwright browsers
 RUN uv run playwright install --with-deps chromium
 
-# Create reports directory
-RUN mkdir -p reports/screenshots
+# Copy project files last, so code changes do not reinstall dependencies
+COPY pytest.ini config.py conftest.py ./
+COPY pages/ ./pages/
+COPY tests/ ./tests/
 
 # Run tests by default
 CMD ["uv", "run", "pytest", "-v"]

@@ -1,89 +1,44 @@
-import json
-import pytest
-from playwright.sync_api import Page, Request, Response, Route, expect
+from playwright.sync_api import Page, expect
 
-BASE_URL = "https://demo.playwright.dev"
-APP_PATH = "/api-mocking"
-FULL_URL = f"{BASE_URL}{APP_PATH}"
-API_GLOB = "**/api/v1/fruits"
+from pages.fruits_page import FruitsPage
 
 
-
-@pytest.fixture(scope="session")
-def base_url() -> str:
-    """Default base URL; overridden by --base-url on the command line."""
-    return BASE_URL
-
-
-def _is_fruits_get(response: Response) -> bool:
-    """Check if response is a GET request to the fruits API."""
-    request: Request = response.request
-    return request.method == "GET" and "/api/v1/fruits" in response.url
-
-
-class FruitsPage:
-    """Page object for the fruits API mocking demo page."""
-
-    def __init__(self, page: Page) -> None:
-        self.page = page
-        self.items = page.locator("ul > li")
-        self.alert = page.get_by_role("alert")
-
-    def open(self) -> None:
-        """Navigate without waiting on the API (used when the API is mocked)."""
-        self.page.goto(FULL_URL)
-
-    def open_and_wait_for_api(self) -> Response:
-        """Navigate and block until the initial GET /api/v1/fruits completes."""
-        with self.page.expect_response(_is_fruits_get) as response_info:
-            self.page.goto(FULL_URL)
-        response = response_info.value
-        return response
-
-
-def test_list_matches_initial_api_response(page: Page) -> None:
+def test_list_matches_initial_api_response(fruits_page: FruitsPage) -> None:
     """UI + network sync: the rendered list mirrors the API payload."""
-    fruits = FruitsPage(page)
-
-    response = fruits.open_and_wait_for_api()
+    response = fruits_page.open_and_wait_for_api()
     assert response.ok, f"Initial fruits request failed: {response.status}"
     names = [item["name"] for item in response.json()]
     assert names, "API returned no fruits"
 
-    expect(fruits.items).to_have_count(len(names))
-    expect(fruits.items).to_have_text(names)
+    expect(fruits_page.items).to_have_text(names)
 
 
-def test_mocked_response_replaces_list_data(page: Page) -> None:
+def test_mocked_response_replaces_list_data(page: Page, fruits_page: FruitsPage) -> None:
     """Mock a successful response and verify only the mocked data is shown."""
     mocked = [{"name": "Strawberry", "id": 21}]
-    page.route(API_GLOB, lambda route: route.fulfill(json=mocked))
+    page.route(FruitsPage.API_GLOB, lambda route: route.fulfill(json=mocked))
 
-    fruits = FruitsPage(page)
-    fruits.open()
+    fruits_page.open()
 
-    expect(fruits.items).to_have_count(1)
-    expect(fruits.items).to_have_text(["Strawberry"])
+    expect(fruits_page.items).to_have_text(["Strawberry"])
 
 
+def test_api_failure_crashes_the_app(page: Page, fruits_page: FruitsPage) -> None:
+    """HTTP 500 from the API: documents a known defect of the demo app.
 
-def test_api_failure_renders_no_list(page: Page) -> None:
-    """HTTP 500 from the API: no fruit list is rendered."""
+    The app ignores the status code and treats the error body as a list, so it
+    throws and React removes the whole page. Waiting for that error first makes
+    sure the app has handled the response before the page is checked; an empty
+    list on its own would also match a page that is still loading.
+    """
+    page.route(
+        FruitsPage.API_GLOB,
+        lambda route: route.fulfill(status=500, json={"error": "Database unavailable"}),
+    )
 
-    def fail_request(route: Route) -> None:
-        if route.request.method != "GET":
-            route.fallback()
-            return
-        route.fulfill(
-            status=500,
-            content_type="application/json",
-            body=json.dumps({"error": "Database unavailable"}),
-        )
+    with page.expect_event("pageerror") as error_info:
+        fruits_page.open()
 
-    page.route(API_GLOB, fail_request)
-
-    fruits = FruitsPage(page)
-    fruits.open()
-
-    expect(fruits.items).to_have_count(0)
-
+    assert "map is not a function" in error_info.value.message
+    expect(fruits_page.heading).to_have_count(0)
+    expect(fruits_page.items).to_have_count(0)
