@@ -38,3 +38,6 @@ reports/*
 
 # Logs
 *.log
+
+# Reports from runs started inside tests/ (e.g. from an IDE)
+tests/reports/

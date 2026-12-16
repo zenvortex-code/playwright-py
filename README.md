@@ -9,10 +9,12 @@ playwright-py/
 ├── pages/              # Page Object Model classes
 │   ├── base_page.py   # Base class with common methods
 │   ├── home_page.py   # Home page object
-│   └── docs_page.py   # Docs page object
+│   ├── docs_page.py   # Docs page object
+│   └── fruits_page.py # API mocking demo page object
 ├── tests/              # Test suites
 │   ├── test_home_page.py
-│   └── test_docs_page.py
+│   ├── test_docs_page.py
+│   └── test_api.py    # Network sync and API mocking
 ├── config.py           # Configuration constants
 ├── conftest.py         # pytest fixtures
 ├── pytest.ini          # pytest configuration
@@ -70,7 +72,7 @@ HTML reports are automatically generated at `reports/index.html` on every test r
 Simply run `uv run pytest` and open `reports/index.html` in your browser.
 
 **GitHub Pages:**
-View reports online at: `https://<username>.github.io/<repo-name>/`
+View reports online at: `https://zenvortex-code.github.io/playwright-py/`
 
 ### Playwright Traces
 
@@ -81,7 +83,7 @@ Playwright automatically generates test artifacts in `./test-results/` directory
 
 **View traces locally:**
 ```bash
-npx playwright show-trace test-results/trace.zip
+uv run playwright show-trace test-results/<test-name>/trace.zip
 ```
 
 **GitHub Actions:**
@@ -89,28 +91,26 @@ Download artifacts from workflow run to analyze with Playwright trace viewer
 
 ## Configuration
 
-Edit `config.py` to change:
-- Base URLs
-- Timeouts
-- Viewport size
-- Expected test data
+- **Site under test:** `--base-url` in `pytest.ini`, or on the command line: `uv run pytest --base-url=https://...`
+- **Page paths, demo app URL and viewport size:** `config.py`
+- **Tracing, video and screenshots:** `pytest.ini`
 
 ## GitHub Actions
 
 Tests run automatically on push/PR to main branch.
 
 **HTML Reports:**
-- Automatically published to GitHub Pages
-- View at: `https://<username>.github.io/<repo-name>/`
+- Automatically published to GitHub Pages from the main branch (pull requests only upload artifacts)
+- View at: `https://zenvortex-code.github.io/playwright-py/`
 
 **Setup GitHub Pages:**
 1. Go to repository Settings → Pages
-2. Set source to "GitHub Actions"
-3. Push code to trigger workflow
+2. Set source to "Deploy from a branch"
+3. Select the `gh-pages` branch and the `/ (root)` folder (the first workflow run on main creates the branch)
 
 **Artifacts:**
 - Test traces, videos, and screenshots are uploaded as workflow artifacts
-- Download from Actions tab to analyze with `npx playwright show-trace trace.zip`
+- Download from Actions tab to analyze with `uv run playwright show-trace trace.zip`
 
 ## Requirements
 
